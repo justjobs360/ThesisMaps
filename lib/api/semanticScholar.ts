@@ -108,6 +108,25 @@ export async function matchPaperByTitle(title: string): Promise<Paper | null> {
   }
 }
 
+/**
+ * References of a paper, for callers that must tell "no references" from "couldn't
+ * check". A 404 (S2 doesn't know the paper) is an honest empty list; a 429 that
+ * survives the one retry, timeouts and 5xx throw.
+ */
+export async function getReferencesStrict(paperId: string, limit = 50): Promise<Paper[]> {
+  try {
+    const data = await getWithRetry<{ data?: { citedPaper?: Record<string, unknown> | null }[] }>(
+      `${BASE}/paper/${encodeURIComponent(paperId)}/references`,
+      { fields: FIELDS, limit }
+    );
+    // S2 returns citedPaper with a null paperId for references it couldn't resolve.
+    return (data.data ?? []).flatMap((d) => (d.citedPaper ? [normaliseSemanticScholar(d.citedPaper)] : []));
+  } catch (err) {
+    if (isNotFound(err)) return [];
+    throw err;
+  }
+}
+
 export async function getPaperReferences(paperId: string, limit = 50): Promise<Paper[]> {
   const { data } = await axios.get(`${BASE}/paper/${paperId}/references`, {
     headers: headers(),

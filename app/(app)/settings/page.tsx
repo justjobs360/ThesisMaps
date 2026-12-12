@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useProject } from '@/hooks/useProject';
 import { apiClient } from '@/lib/apiClient';
 import { useTour } from '@/components/tour/Tour';
+import { useDemos } from '@/components/demos/DemosProvider';
 
 type SaveState = { busy: boolean; message: string | null; isError: boolean };
 const idle: SaveState = { busy: false, message: null, isError: false };
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const { currentProject, projectId, refresh } = useProject();
   const router = useRouter();
   const { start: startTour } = useTour();
+  const { open: openDemos } = useDemos();
 
   const [name, setName] = useState(user?.displayName ?? '');
   const [thesisTitle, setThesisTitle] = useState('');
@@ -129,11 +131,16 @@ export default function SettingsPage() {
       <section aria-labelledby="tour-heading" className="bg-white border-2 border-black p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 id="tour-heading" className="text-[10px] font-sans font-black uppercase tracking-[0.2em] text-accent">Product tour</h2>
-          <p className="mt-1 text-sm font-sans text-black/60">A two-minute walk through search, library, graph, outline, gaps and defence.</p>
+          <p className="mt-1 text-sm font-sans text-black/60">A short walk through search, library, graph, outline, gaps and defence, plus demo videos for each.</p>
         </div>
-        <Button size="sm" variant="secondary" className="uppercase tracking-widest font-black h-11 shrink-0" onClick={startTour}>
-          Replay the tour
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <Button size="sm" variant="secondary" className="uppercase tracking-widest font-black h-11" onClick={startTour}>
+            Replay the tour
+          </Button>
+          <Button size="sm" variant="secondary" className="uppercase tracking-widest font-black h-11" onClick={() => openDemos()}>
+            Watch demos
+          </Button>
+        </div>
       </section>
 
       <div className="grid md:grid-cols-2 gap-8">

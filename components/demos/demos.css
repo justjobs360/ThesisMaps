@@ -1,0 +1,136 @@
+/**
+ * Timeline for the demo player's self-playing scenes (components/demos/scenes).
+ *
+ * One master duration per scene, `--demo-d` (set on .dm-stage from lib/demos.ts).
+ * Every element starts its own short animation at a fraction of that loop,
+ * `--at` (0..1, written by `at(pct)` in kit.tsx), runs once and holds. Nothing
+ * here loops by itself: the scene's own `d-scene` fade ends the loop, and the
+ * player remounts the scene (a React key) to play it again, so everything restarts
+ * together. Restart and the end of the loop are the same remount.
+ *
+ * Only opacity and transform move (plus a clip-path reveal for typing), so a
+ * phone's compositor plays it and React never re-renders mid-loop. Play and pause
+ * are one class on the stage: `.dm-paused` stops every animation inside it.
+ *
+ * A window ("visible from A to B") is an element that fades in (`d-fade`) wrapped
+ * around one that goes away (`d-off`); their opacities multiply.
+ *
+ * Base styles are always the FINISHED frame. Reduced motion simply removes the
+ * animations (`.dm-still`), and `d-off` / pointer elements, which are not part of
+ * the finished frame, are hidden.
+ */
+
+.d-fade,
+.d-up,
+.d-pop,
+.d-off,
+.d-dim,
+.d-grow,
+.d-hot,
+.d-move,
+.d-press,
+.d-type {
+  animation-duration: var(--len, 0.5s);
+  animation-delay: calc(var(--demo-d, 18s) * var(--at, 0));
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-iteration-count: 1;
+}
+
+@keyframes d-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes d-up   { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes d-pop  { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes d-off  { from { opacity: 1; } to { opacity: 0; } }
+@keyframes d-dim  { from { opacity: 1; } to { opacity: 0.18; } }
+@keyframes d-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes d-hot  { from { background-color: transparent; color: #000; } to { background-color: #000; color: #fff; } }
+@keyframes d-move { from { transform: translate(0, 0); } to { transform: translate(var(--dx, 0), var(--dy, 0)); } }
+@keyframes d-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(0.78); } }
+@keyframes d-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.d-fade { animation-name: d-fade; }
+.d-up   { animation-name: d-up; }
+.d-pop  { animation-name: d-pop; transform-box: fill-box; transform-origin: center; }
+.d-off  { animation-name: d-off; }
+.d-dim  { animation-name: d-dim; }
+.d-grow { animation-name: d-grow; transform-origin: left center; animation-duration: var(--len, 0.9s); }
+.d-hot  { animation-name: d-hot; animation-duration: 0.2s; }
+.d-press { animation-name: d-press; animation-fill-mode: none; animation-timing-function: ease-in-out; }
+.d-move {
+  animation-name: d-move;
+  animation-fill-mode: forwards;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+}
+.d-type {
+  animation-name: d-type;
+  animation-duration: calc(var(--demo-d, 18s) * var(--span, 0.1));
+  animation-timing-function: steps(var(--chars, 16), end);
+}
+
+/* The scene as a whole: fades in, holds, fades out over the last few percent. The
+   player restarts it when this ends. */
+@keyframes d-scene {
+  0% { opacity: 0; }
+  1.5% { opacity: 1; }
+  94% { opacity: 1; }
+  98.5%, 100% { opacity: 0; }
+}
+.d-scene {
+  animation-name: d-scene;
+  animation-duration: var(--demo-d, 18s);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+}
+
+/* The player's progress bar, in step with the scene it sits beside. */
+@keyframes d-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.d-progress {
+  animation-name: d-progress;
+  animation-duration: var(--demo-d, 18s);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+  transform-origin: left center;
+}
+
+/* A caret that blinks only while the stage plays. */
+@keyframes d-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.d-blink { animation: d-blink 1s steps(1, end) infinite; }
+
+/* A ring that spreads out from a paper that has just been chosen. */
+@keyframes d-ping { 0% { opacity: 0.9; transform: scale(0.6); } 100% { opacity: 0; transform: scale(1.8); } }
+.d-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: d-ping 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Pause: every animation inside the stage, including the shared tm-flow dashes. */
+.dm-stage.dm-paused * {
+  animation-play-state: paused !important;
+}
+
+/* Reduced motion: the finished frame, no motion at all. */
+.dm-still *,
+.dm-still *::before,
+.dm-still *::after {
+  animation: none !important;
+}
+.dm-still .d-off,
+.dm-still .d-cursor,
+.dm-still .d-ping {
+  display: none !important;
+}
+.dm-still .d-dim {
+  opacity: 0.18;
+}
+.dm-still .d-progress {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-stage .tm-flow {
+    animation: none !important;
+  }
+}

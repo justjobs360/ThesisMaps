@@ -13,20 +13,32 @@ import type { GraphData, GraphNode, NodeSizeMode } from '@/types/graph';
  * a linear scale would.
  */
 
-export const MIN_RADIUS = 16;
-export const MAX_RADIUS = 52;
-export const UNIFORM_RADIUS = 24;
+// The homepage preview's bounds, so the same paper is the same size in both.
+export const MIN_RADIUS = 13;
+export const MAX_RADIUS = 44;
+export const UNIFORM_RADIUS = 20;
+
+/** Design-space width the radii are authored for (the homepage frame). */
+export const DESIGN_W = 1080;
+
+/**
+ * Scale from the canvas frame to the design space, so a narrow screen shrinks the
+ * layout gently and a wide one never balloons it.
+ */
+export function frameScale(frameW: number): number {
+  return Math.min(1.3, Math.max(0.7, frameW / DESIGN_W));
+}
 
 /**
  * Keep-out radius used by the force simulation.
  *
- * Bigger than the circle itself because each node carries a "Surname Year" pill
- * underneath (~90px wide); without the floor, small nodes pack close enough that
- * their labels overlap even though the circles don't. The floor was 88 when the
- * label was a 136px two-line title block.
+ * Bigger than the circle itself so neighbours leave room for a label. Labels are
+ * placed on screen afterwards (beside or above a circle when below is taken), so
+ * the floor only has to keep circles from crowding: tighter than it was when each
+ * node carried its own pill, which is what made the graph read as sparse.
  */
 export function keepOutRadius(radius: number): number {
-  return Math.max(radius + 26, 68);
+  return Math.max(radius + 14, 40);
 }
 
 /**
@@ -57,13 +69,14 @@ function metricFor(node: GraphNode, mode: NodeSizeMode, degrees: Map<string, num
 /**
  * Builds a radius lookup for the whole graph. Scaling is relative to the largest
  * value present, so the biggest paper in *this* library always reaches MAX_RADIUS
- * and the spread stays readable whatever the absolute numbers are.
+ * (times `k`, the frame scale) and the spread stays readable whatever the
+ * absolute numbers are.
  */
-export function radiusMap(data: GraphData, mode: NodeSizeMode): Map<string, number> {
+export function radiusMap(data: GraphData, mode: NodeSizeMode, k = 1): Map<string, number> {
   const radii = new Map<string, number>();
 
   if (mode === 'uniform') {
-    for (const n of data.nodes) radii.set(n.id, UNIFORM_RADIUS);
+    for (const n of data.nodes) radii.set(n.id, UNIFORM_RADIUS * k);
     return radii;
   }
 
@@ -76,7 +89,7 @@ export function radiusMap(data: GraphData, mode: NodeSizeMode): Map<string, numb
     const value = values[i] ?? 0;
     // sqrt so AREA tracks the metric; guard max=0 (e.g. a library where nothing
     // has citations yet) so every node falls back to the same readable size.
-    radii.set(node.id, sqrtRadius(value, max));
+    radii.set(node.id, sqrtRadius(value, max, MIN_RADIUS * k, MAX_RADIUS * k));
   }
 
   return radii;

@@ -19,6 +19,8 @@ type GraphControlsProps = {
   viewMode: GraphViewMode;
   onViewModeChange: (mode: GraphViewMode) => void;
   onExport: () => void;
+  /** Extra space on the right, so a pinned panel doesn't cover the controls. */
+  rightInset?: number;
 };
 
 // Typed against the unions so a typo is a compile error, not a silent no-op.
@@ -51,26 +53,31 @@ export function GraphControls({
   viewMode,
   onViewModeChange,
   onExport,
+  rightInset = 0,
 }: GraphControlsProps) {
   return (
-    <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
-      <div className="flex flex-col gap-1">
-        <Tooltip content="Zoom in" side="left">
+    <div
+      data-tour="graph-controls"
+      className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end transition-[right] duration-200"
+      style={{ right: 16 + rightInset }}
+    >
+      <div className="flex flex-row gap-1">
+        <Tooltip content="Zoom in" side="bottom">
           <button onClick={onZoomIn} aria-label="Zoom in" className={iconBtn}>
             <ZoomIn size={16} strokeWidth={2} />
           </button>
         </Tooltip>
-        <Tooltip content="Zoom out" side="left">
+        <Tooltip content="Zoom out" side="bottom">
           <button onClick={onZoomOut} aria-label="Zoom out" className={iconBtn}>
             <ZoomOut size={16} strokeWidth={2} />
           </button>
         </Tooltip>
-        <Tooltip content="Fit view" side="left">
+        <Tooltip content="Fit view" side="bottom">
           <button onClick={onFitView} aria-label="Fit view" className={iconBtn}>
             <Maximize2 size={16} strokeWidth={2} />
           </button>
         </Tooltip>
-        <Tooltip content={showMinimap ? 'Hide minimap' : 'Show minimap'} side="left">
+        <Tooltip content={showMinimap ? 'Hide minimap' : 'Show minimap'} side="bottom">
           <button
             onClick={onToggleMinimap}
             aria-label="Toggle minimap"
@@ -83,7 +90,7 @@ export function GraphControls({
             <Map size={16} strokeWidth={2} />
           </button>
         </Tooltip>
-        <Tooltip content="Export as SVG" side="left">
+        <Tooltip content="Export as SVG" side="bottom">
           <button onClick={onExport} aria-label="Export graph as SVG" className={iconBtn}>
             <Download size={16} strokeWidth={2} />
           </button>
@@ -93,7 +100,7 @@ export function GraphControls({
       {/* Cluster vs timeline: in cluster mode position means relatedness, in
           timeline mode the x-axis is publication year. */}
       <div className="flex border-2 border-black bg-white" role="group" aria-label="Graph layout">
-        <Tooltip content="Cluster by relatedness" side="left">
+        <Tooltip content="Cluster by relatedness" side="bottom">
           <button
             onClick={() => onViewModeChange('cluster')}
             aria-pressed={viewMode === 'cluster'}
@@ -106,7 +113,7 @@ export function GraphControls({
             <Network size={13} strokeWidth={2.5} /> Cluster
           </button>
         </Tooltip>
-        <Tooltip content="Arrange by publication year" side="left">
+        <Tooltip content="Arrange by publication year" side="bottom">
           <button
             onClick={() => onViewModeChange('timeline')}
             aria-pressed={viewMode === 'timeline'}
@@ -121,7 +128,7 @@ export function GraphControls({
         </Tooltip>
       </div>
 
-      <div className="w-44">
+      <div className="w-[196px]">
         <Select
           value={sizeMode}
           onValueChange={(v) => onSizeModeChange(v as NodeSizeMode)}
@@ -129,7 +136,7 @@ export function GraphControls({
         />
       </div>
 
-      <div className="w-44">
+      <div className="w-[196px]">
         <Select
           value={heatmapMode}
           onValueChange={(v) => onHeatmapChange(v as HeatmapMode)}

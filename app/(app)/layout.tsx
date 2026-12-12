@@ -6,6 +6,7 @@ import { Topbar } from '@/components/layout/Topbar';
 import { AppFooter } from '@/components/layout/AppFooter';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { TourProvider } from '@/components/tour/Tour';
+import { DemosProvider } from '@/components/demos/DemosProvider';
 
 // Applies to every /(app) route — keep the authenticated workspace out of search indexes.
 export const metadata: Metadata = {
@@ -17,6 +18,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <AuthGuard>
       <ProjectProvider>
       <SidebarProvider>
+      {/* DemosProvider sits outside TourProvider so the tour's last step can open it. */}
+      <DemosProvider>
       <TourProvider>
         <div className="min-h-screen bg-white">
           <Sidebar />
@@ -31,6 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </main>
         </div>
       </TourProvider>
+      </DemosProvider>
       </SidebarProvider>
       </ProjectProvider>
     </AuthGuard>
