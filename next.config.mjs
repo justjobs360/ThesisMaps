@@ -32,6 +32,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data: blob: https:",
+              "media-src 'self'",
               "connect-src 'self' https://*.supabase.co https://*.firebaseio.com https://*.googleapis.com https://api.semanticscholar.org https://api.openalex.org https://export.arxiv.org https://api.crossref.org https://api.ncbi.nlm.nih.gov https://api.core.ac.uk https://www.ebi.ac.uk https://doaj.org https://*.upstash.io",
               "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com",
             ].join('; '),

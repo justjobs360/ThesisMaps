@@ -2,22 +2,27 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AuthLink } from '@/components/auth/AuthModal';
 import { yearColor } from '@/components/graph/nodeColor';
 import { sqrtRadius } from '@/components/graph/nodeSize';
-import { byline, compactCount, shortLabel } from '@/components/graph/shared/labels';
+import { shortLabel } from '@/components/graph/shared/labels';
 import { estimateLabelWidth, placeLabels } from '@/components/graph/shared/labelLayout';
 import {
-  RELATION_LABEL,
-  ROLE_HINT,
-  ROLE_LABEL,
   coAuthorPairs,
   computeFocus,
   getRelations,
-  type Related,
   type RelationKind,
   type Focus,
   type RelEdge,
 } from '@/components/graph/shared/relations';
+import { curveFor } from '@/components/graph/shared/edgeGeometry';
+import { lineColor } from '@/components/graph/shared/lineColors';
+import { YearAxis } from '@/components/graph/shared/YearAxis';
+import { PaperStory } from '@/components/graph/shared/PaperStory';
+import { ACCENT, DASH, EASE, INK, LABEL_PX, OPACITY, PEEK_RING_OFFSET, SEED_RING_OFFSET, STROKE } from '@/components/graph/shared/graphTokens';
+
+// Marketing pages import these from here.
+export { lineColor };
 
 /**
  * The homepage hero graph.
@@ -38,10 +43,6 @@ import {
  * gated there.
  */
 
-const INK = '#000000';
-const ACCENT = '#0066FF';
-const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
 /** Picks up after the hero's headline and buttons have landed (app/page.tsx). */
 const ENTRANCE_START = 0.75;
 
@@ -54,7 +55,6 @@ const VIEW_W = 1080;
 const VIEW_H = 500;
 const MIN_R = 13;
 const MAX_R = 44;
-const LABEL_PX = 12;
 
 const YEAR_MIN = 2014;
 const YEAR_MAX = 2026;
@@ -183,30 +183,6 @@ function heroSpot(i: number, g: StageGeo): Point & { depth: 0 | 1 | 2 } {
   };
 }
 
-/**
- * Lit-line colour by year: light grey for the oldest work, darkening to grey,
- * then into light blue, the brand blue and deep navy for the newest. Each lit
- * citation line is a gradient from the cited paper's year to the citing paper's, so a
- * line's colour shows how far forward in time it reaches.
- */
-const LINE_STOPS: [number, [number, number, number]][] = [
-  [2014, [0xd4, 0xd6, 0xdb]],
-  [2017, [0x86, 0x8b, 0x94]],
-  [2019, [0x7f, 0xb2, 0xff]],
-  [2022, [0x00, 0x66, 0xff]],
-  [2026, [0x0a, 0x1f, 0x3d]],
-];
-export function lineColor(year: number): string {
-  const y = clamp(year, LINE_STOPS[0]![0], LINE_STOPS[LINE_STOPS.length - 1]![0]);
-  let i = 0;
-  while (i < LINE_STOPS.length - 2 && y > LINE_STOPS[i + 1]![0]) i++;
-  const [y0, c0] = LINE_STOPS[i]!;
-  const [y1, c1] = LINE_STOPS[i + 1]!;
-  const t = (y - y0) / (y1 - y0);
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  return `rgb(${mix(c0[0], c1[0])}, ${mix(c0[1], c1[1])}, ${mix(c0[2], c1[2])})`;
-}
-
 /** Year order, so history assembles left to right. */
 export const ORDER = new Map([...NODES].sort((a, b) => a.year - b.year || a.jx - b.jx).map((n, i) => [n.id, i]));
 
@@ -270,62 +246,6 @@ const nodeDelay = (n: PreviewNode) => ENTRANCE_START + (n.year - YEAR_MIN) * 0.1
 const edgeDelay = (e: RelEdge) => Math.max(nodeDelay(BY_ID.get(e.source)!), nodeDelay(BY_ID.get(e.target)!)) + 0.15;
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
-
-/** Names a list the way a sentence would: "A", "A and B", "A, B and C". */
-function joinWith(items: React.ReactNode[]): React.ReactNode[] {
-  return items.flatMap((item, i) => (i === 0 ? [item] : [i === items.length - 1 ? ' and ' : ', ', item]));
-}
-
-/**
- * A paper's relationships told as a sentence rather than a table. Every paper
- * name is live: hover to light it on the map, click to move the story to it.
- */
-function PaperStory({
-  node,
-  relations,
-  onPeek,
-  onPick,
-  pinned,
-}: {
-  node: PreviewNode;
-  relations: ReturnType<typeof getRelations>;
-  onPeek: (ids: ReadonlySet<string> | null) => void;
-  onPick: (id: string) => void;
-  pinned: boolean;
-}) {
-  const ref = (r: Related) => (
-    <button
-      key={r.edgeId}
-      type="button"
-      onMouseEnter={() => onPeek(new Set([r.id]))}
-      onMouseLeave={() => onPeek(null)}
-      onFocus={() => onPeek(new Set([r.id]))}
-      onBlur={() => onPeek(null)}
-      onClick={() => onPick(r.id)}
-      className="font-sans font-bold text-[0.8em] text-black underline decoration-accent decoration-2 underline-offset-4 hover:bg-black hover:text-white hover:no-underline focus-visible:bg-black focus-visible:text-white outline-none px-0.5"
-    >
-      {labelOf(r.id)}
-    </button>
-  );
-  const { buildsOn, builtOnBy, similar, coAuthors } = relations;
-  const names = Array.from(new Set(coAuthors.flatMap((r) => r.names ?? [])));
-  return (
-    <div className="tm-fade-up">
-      <p className="text-[10px] font-sans font-black uppercase tracking-widest text-accent">
-        {labelOf(node.id)} · {ROLE_LABEL[relations.role]}
-        <span className="text-black/35"> · {compactCount(node.citations)} citations{pinned ? ' · pinned' : ''}</span>
-      </p>
-      <p className="mt-1 font-serif text-[clamp(1.2rem,1.9vw,1.6rem)] leading-[1.25] tracking-tight text-black max-w-[60ch]">
-        <span className="italic">{node.title}</span>{' '}
-        {buildsOn.length ? <>builds on {joinWith(buildsOn.map(ref))}. </> : <>cites nothing else in this map. </>}
-        {builtOnBy.length ? <>{joinWith(builtOnBy.map(ref))} {builtOnBy.length === 1 ? 'builds' : 'build'} on it. </> : <>Nothing here builds on it yet. </>}
-        {similar.length ? <>Closest in meaning: {joinWith(similar.map(ref))}. </> : null}
-        {coAuthors.length ? <>Shares {names.length === 1 ? names[0] : 'authors'} with {joinWith(coAuthors.map(ref))}.</> : null}
-      </p>
-      <p className="mt-1.5 text-[11px] font-sans text-black/45">{byline(node.authors)} · {node.year} · {ROLE_HINT[relations.role]}</p>
-    </div>
-  );
-}
 
 function GraphPreview({
   animated,
@@ -710,28 +630,30 @@ function GraphPreview({
               const lit = state != null;
               const peeked = state === 'peek';
               const dim = focus != null && !lit;
-              const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+              // Every line is a gentle arc; strength per type lives in EDGE_CURVE.
+              const curve = curveFor(e.type, a, b, k);
 
               if (e.type === 'citation') {
                 const drawing = timed && !settled && !lit;
+                const len = Math.round(curve.length);
                 return (
                   <path
                     key={e.id}
-                    d={`M ${a.x} ${a.y} L ${b.x} ${b.y}`}
+                    d={curve.d}
                     fill="none"
                     // Lit lines carry the year ramp (grey for old work through blue to navy)
                     // while their dashes flow; resting lines stay faint black.
                     stroke={lit ? (peeked ? INK : `url(#ln-${e.id})`) : INK}
                     strokeLinecap="round"
-                    strokeDasharray={lit ? '12 9' : drawing ? len : undefined}
+                    strokeDasharray={lit ? DASH.citationLit : drawing ? len : undefined}
                     className={lit ? 'tm-flow' : drawing ? 'tm-draw' : undefined}
                     style={
                       {
-                        ...(lit ? { '--tm-flow-len': 21, '--tm-dur': '0.9s' } : {}),
+                        ...(lit ? { '--tm-flow-len': DASH.citationFlowLen, '--tm-dur': DASH.citationFlowDur } : {}),
                         ...(drawing ? { '--tm-draw-len': len, '--tm-delay': `${edgeDelay(e)}s` } : {}),
                         ...(storyOn && !lit ? { strokeDasharray: len, strokeDashoffset: len * (1 - lineT) } : {}),
-                        strokeWidth: peeked ? 3.5 : lit ? 2.75 : 1.25,
-                        opacity: dim ? 0.05 : lit ? 1 : 0.24,
+                        strokeWidth: peeked ? STROKE.citationPeek : lit ? STROKE.citationLit : STROKE.citationRest,
+                        opacity: dim ? OPACITY.citationDim : lit ? 1 : OPACITY.citationRest,
                         transition: `opacity 400ms ${EASE}, stroke-width 400ms ${EASE}, stroke 400ms ${EASE}`,
                       } as React.CSSProperties
                     }
@@ -740,26 +662,19 @@ function GraphPreview({
               }
 
               // Similarity and shared authorship exist only for the paper in focus.
-              let d = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-              if (e.type === 'co_author') {
-                // An arc, not a line: a different shape from citations, and it
-                // bows around the papers a straight line would cut through.
-                const bow = Math.min(0.3 * len, 80 * k);
-                const cx = (a.x + b.x) / 2 + ((b.y - a.y) / (len || 1)) * bow;
-                const cy = (a.y + b.y) / 2 - ((b.x - a.x) / (len || 1)) * bow;
-                d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
-              }
+              // Shared authors bow widest and similarity bows the other way from
+              // citations, so no two lines between one pair of papers overlap.
               return (
                 <path
                   key={e.id}
-                  d={d}
+                  d={curve.d}
                   fill="none"
                   stroke={peeked ? ACCENT : INK}
                   strokeLinecap="round"
-                  strokeDasharray={e.type === 'co_author' ? '0.1 7' : '5 5'}
+                  strokeDasharray={e.type === 'co_author' ? DASH.coAuthor : DASH.semantic}
                   style={{
-                    strokeWidth: e.type === 'co_author' ? (peeked ? 3.5 : 2.5) : peeked ? 2.5 : 1.5,
-                    opacity: lit ? 0.85 : 0,
+                    strokeWidth: e.type === 'co_author' ? (peeked ? STROKE.coAuthorPeek : STROKE.coAuthor) : peeked ? STROKE.semanticPeek : STROKE.semantic,
+                    opacity: lit ? OPACITY.lit : 0,
                     transition: `opacity 400ms ${EASE}`,
                   }}
                 />
@@ -785,7 +700,7 @@ function GraphPreview({
                 aria-pressed={pinned === n.id}
                 className={['outline-none', interactive ? 'cursor-pointer' : ''].join(' ')}
                 style={{
-                  opacity: (focus && !inFocus ? 0.2 : 1) * nodeT,
+                  opacity: (focus && !inFocus ? OPACITY.nodeDim : 1) * nodeT,
                   transition: `opacity 400ms ${EASE}`,
                   ...(interactive ? { touchAction: 'pan-x pan-y' as const } : {}),
                 }}
@@ -810,18 +725,18 @@ function GraphPreview({
                   style={timed ? ({ '--tm-delay': `${nodeDelay(n)}s` } as React.CSSProperties) : undefined}
                 >
                   {n.seed ? (
-                    <circle cx={p.x} cy={p.y} r={r + 11} fill="none" stroke={ACCENT} strokeWidth={1.5} strokeDasharray="4 5" opacity={0.6} />
+                    <circle cx={p.x} cy={p.y} r={r + SEED_RING_OFFSET} fill="none" stroke={ACCENT} strokeWidth={1.5} strokeDasharray="4 5" opacity={0.6} />
                   ) : null}
                   {/* Focus lifts the paper with the page's hard offset shadow. */}
                   <circle cx={p.x + 4} cy={p.y + 4} r={r} fill={INK} opacity={isFocus ? 1 : 0} style={{ transition: `opacity 200ms ${EASE}` }} />
-                  {peek?.has(n.id) ? <circle cx={p.x} cy={p.y} r={r + 6} fill="none" stroke={ACCENT} strokeWidth={3} /> : null}
+                  {peek?.has(n.id) ? <circle cx={p.x} cy={p.y} r={r + PEEK_RING_OFFSET} fill="none" stroke={ACCENT} strokeWidth={3} /> : null}
                   <circle
                     cx={p.x}
                     cy={p.y}
                     r={r}
                     fill={yearColor(n.year, YEAR_RANGE)}
                     stroke={INK}
-                    strokeWidth={isFocus ? 3 : 2}
+                    strokeWidth={isFocus ? STROKE.nodeFocus : STROKE.node}
                     style={{ transition: `stroke-width 200ms ${EASE}` }}
                   />
                   {spot ? (
@@ -856,32 +771,14 @@ function GraphPreview({
             );
           })}
 
-          {/* Year axis: one black rule, like every other divider on the page. */}
-          <g aria-hidden style={{ opacity: axisT }}>
-            <line x1={X0 * k} x2={X1 * k} y1={(offY + AXIS_Y * ky)} y2={(offY + AXIS_Y * ky)} stroke={INK} strokeWidth={2} />
-            {YEARS.map((y) => {
-              const on = focusNode?.year === y;
-              return (
-                <g key={y}>
-                  <line x1={yearX(y) * k} x2={yearX(y) * k} y1={(offY + AXIS_Y * ky)} y2={(offY + AXIS_Y * ky) + 6} stroke={INK} strokeWidth={2} />
-                  <text
-                    x={yearX(y) * k}
-                    y={(offY + AXIS_Y * ky) + 22}
-                    textAnchor="middle"
-                    fontSize={10}
-                    fontWeight={on ? 900 : 700}
-                    letterSpacing="0.1em"
-                    fill={on ? ACCENT : INK}
-                    fillOpacity={on ? 1 : 0.45}
-                    fontFamily="var(--font-dm-sans), system-ui, sans-serif"
-                    style={{ transition: `fill 300ms ${EASE}, fill-opacity 300ms ${EASE}` }}
-                  >
-                    {y}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
+          <YearAxis
+            ticks={YEARS.map((y) => ({ x: yearX(y) * k, year: y }))}
+            x0={X0 * k}
+            x1={X1 * k}
+            y={offY + AXIS_Y * ky}
+            activeYear={focusNode?.year}
+            opacity={axisT}
+          />
         </svg>
 
         {interactive ? (
@@ -918,7 +815,19 @@ function GraphPreview({
           </div>
           <div className="min-w-0">
             {live && focusNode && relations ? (
-              <PaperStory key={focusNode.id} node={focusNode} relations={relations} onPeek={setPeek} onPick={pick} pinned={pinned === focusNode.id} />
+              <PaperStory
+                key={focusNode.id}
+                label={labelOf(focusNode.id)}
+                title={focusNode.title}
+                citations={focusNode.citations}
+                authors={focusNode.authors}
+                year={focusNode.year}
+                relations={relations}
+                labelOf={labelOf}
+                onPeek={setPeek}
+                onPick={pick}
+                pinned={pinned === focusNode.id}
+              />
             ) : (
               <div key={chapterIdx} className="tm-fade-up">
                 <p className="font-serif text-[clamp(1.4rem,2.3vw,2rem)] leading-[1.15] tracking-tight text-black max-w-[44ch]">{chapter.text}</p>
@@ -930,12 +839,13 @@ function GraphPreview({
           </div>
           <div className="pt-1">
             {live ? (
-              <a
-                href="/signup"
+              <AuthLink
+                mode="signup"
+                signedInLabel="Open your workspace"
                 className="inline-flex items-center h-11 px-6 bg-black text-white text-[11px] font-sans font-black uppercase tracking-widest shadow-impact hover:bg-accent transition-colors"
               >
                 Start for free
-              </a>
+              </AuthLink>
             ) : null}
           </div>
         </div>

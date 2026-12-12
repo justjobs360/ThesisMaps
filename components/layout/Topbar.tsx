@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { Search, Bell, ChevronRight, Menu, HelpCircle } from 'lucide-react';
 import { useTour } from '@/components/tour/Tour';
+import { useDemos } from '@/components/demos/DemosProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useSidebar } from '@/context/SidebarContext';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -27,6 +28,7 @@ export function Topbar() {
   const { user, signOut } = useAuth();
   const { toggle } = useSidebar();
   const { start: startTour } = useTour();
+  const { open: openDemos } = useDemos();
 
   const pageLabel = ROUTE_LABELS[pathname] ?? 'ThesisMaps';
   const initials = (user?.displayName?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase();
@@ -101,6 +103,7 @@ export function Topbar() {
             }
             items={[
               { label: 'Take the tour', onClick: startTour },
+              { label: 'Watch demos', onClick: () => openDemos() },
               { label: 'Settings', onClick: () => { window.location.href = '/settings'; } },
               { label: 'Sign out', onClick: handleSignOut, danger: true },
             ]}

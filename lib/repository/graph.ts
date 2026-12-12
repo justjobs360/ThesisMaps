@@ -1,11 +1,40 @@
 import { listSavedPapers } from '@/lib/repository/savedPapers';
 import { similarityPairs } from '@/lib/embeddings';
-import { getPaperReferences } from '@/lib/api/semanticScholar';
+import { getReferencesStrict } from '@/lib/api/semanticScholar';
 import type { SavedPaper, Paper } from '@/types/paper';
-import type { GraphData, GraphNode, GraphEdge, NodeType } from '@/types/graph';
+import type { GraphData, GraphNode, GraphEdge, NodeType, EdgeType } from '@/types/graph';
 import { coAuthorPairs } from '@/components/graph/shared/relations';
 
 const MAX_EXTERNAL_LOOKUPS = 12; // cap S2 calls per graph build (keyless rate limits)
+const LOOKUP_CONCURRENCY = 2;
+const LOOKUP_SPACING_MS = 250; // minimum gap between lookup starts
+const LOOKUP_BUDGET_MS = 40_000; // stop starting lookups past this; the route allows 60s
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Runs `worker` over `items` with at most `concurrency` in flight and starts
+ * spaced `spacingMs` apart. The worker is expected to handle its own errors.
+ */
+export async function runThrottled<T>(
+  items: T[],
+  worker: (item: T) => Promise<void>,
+  concurrency = LOOKUP_CONCURRENCY,
+  spacingMs = LOOKUP_SPACING_MS
+): Promise<void> {
+  let next = 0;
+  let nextSlot = 0; // earliest time the next task may start
+  async function lane() {
+    while (next < items.length) {
+      const item = items[next++] as T;
+      const startAt = Math.max(Date.now(), nextSlot);
+      nextSlot = startAt + spacingMs;
+      await sleep(startAt - Date.now());
+      await worker(item);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, lane));
+}
 
 function nodeType(saved: SavedPaper): NodeType {
   if (saved.isSeed) return 'seed';
@@ -64,26 +93,34 @@ export async function buildProjectGraph(userId: string, projectId: string): Prom
     edges.push({ id: `e${edges.length}`, source, target, type, weight, names });
   }
 
-  // Citation edges via Semantic Scholar references (best-effort, capped).
+  // Citation edges via Semantic Scholar references (capped, throttled). Failures are
+  // counted rather than swallowed so the caller knows the citation layer may be
+  // incomplete (and doesn't cache that for long).
   const lookupTargets = saved
     .filter((s) => s.paper.doi || s.paper.arxivId)
     .slice(0, MAX_EXTERNAL_LOOKUPS);
 
-  await Promise.allSettled(
-    lookupTargets.map(async (s) => {
-      const identifier = s.paper.doi ? `DOI:${s.paper.doi}` : `arXiv:${s.paper.arxivId}`;
-      let refs: Paper[] = [];
-      try {
-        refs = await getPaperReferences(identifier, 50);
-      } catch {
-        return;
-      }
-      for (const ref of refs) {
-        const targetId = normDoi(ref.doi) ? byDoi.get(normDoi(ref.doi)!) : ref.arxivId ? byArxiv.get(ref.arxivId.trim()) : undefined;
-        if (targetId) addEdge(s.paper.id, targetId, 'citation');
-      }
-    })
-  );
+  let lookupsFailed = 0;
+  const deadline = Date.now() + LOOKUP_BUDGET_MS;
+  await runThrottled(lookupTargets, async (s) => {
+    if (Date.now() > deadline) {
+      lookupsFailed++; // out of time budget: counts as not checked
+      return;
+    }
+    const identifier = s.paper.doi ? `DOI:${s.paper.doi}` : `arXiv:${s.paper.arxivId}`;
+    let refs: Paper[];
+    try {
+      refs = await getReferencesStrict(identifier, 50);
+    } catch {
+      lookupsFailed++;
+      return;
+    }
+    for (const ref of refs) {
+      const doi = normDoi(ref.doi);
+      const targetId = (doi && byDoi.get(doi)) || (ref.arxivId ? byArxiv.get(ref.arxivId.trim()) : undefined);
+      if (targetId) addEdge(s.paper.id, targetId, 'citation');
+    }
+  });
 
   // Real semantic edges from embedding cosine similarity. Additive to citation
   // edges — two papers can be both cited and topically close.
@@ -121,5 +158,12 @@ export async function buildProjectGraph(userId: string, projectId: string): Prom
   const pairs = coAuthorPairs(nodes.map((n) => ({ id: n.id, authors: n.paper.authors.map((a) => a.name) })));
   for (const { a, b, names } of pairs) addEdge(a, b, 'co_author', undefined, names);
 
-  return { nodes, edges };
+  const edgeCounts: Record<EdgeType, number> = { citation: 0, semantic_similarity: 0, co_author: 0 };
+  for (const e of edges) edgeCounts[e.type]++;
+
+  return {
+    nodes,
+    edges,
+    meta: { edgeCounts, partial: lookupsFailed > 0, lookupsTried: lookupTargets.length, lookupsFailed },
+  };
 }

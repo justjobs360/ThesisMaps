@@ -9,7 +9,7 @@ import { Network } from 'lucide-react';
 
 export default function GraphPage() {
   const { projectId } = useProject();
-  const { graphData, loading, error, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap } = useGraph(projectId);
+  const { graphData, loading, error, meta, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap, refresh } = useGraph(projectId);
 
   const isEmpty = !loading && graphData.nodes.length === 0;
 
@@ -23,7 +23,11 @@ export default function GraphPage() {
         <PageHeader title="Knowledge Graph" subtitle="Explore citation networks and semantic connections across your library." />
       </div>
 
-      <div className="flex-1" data-tour="graph-canvas">
+      <div
+        className="flex-1 min-h-0"
+        data-tour="graph-canvas"
+        data-tour-state={loading ? 'loading' : isEmpty || error ? 'empty' : 'ready'}
+      >
         {loading ? (
           <div className="flex items-center justify-center h-full bg-graph-bg">
             <p className="text-black/50 font-sans font-black uppercase tracking-[0.2em] text-[10px] animate-pulse">
@@ -53,6 +57,9 @@ export default function GraphPage() {
               onToggleMinimap={() => setShowMinimap((v) => !v)}
               onHeatmapChange={setHeatmapMode}
               projectId={projectId}
+              onLibraryChange={() => void refresh()}
+              meta={meta}
+              onRetry={() => void refresh({ force: true })}
             />
           </ReactFlowProvider>
         )}

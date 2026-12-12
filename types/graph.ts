@@ -28,9 +28,19 @@ export type GraphEdge = {
   names?: string[];
 };
 
+/** How the graph was assembled, so the UI can say "couldn't reach Semantic Scholar" instead of showing silence. */
+export type GraphMeta = {
+  edgeCounts: Record<EdgeType, number>;
+  /** True when at least one citation lookup failed, so citation edges may be missing. */
+  partial: boolean;
+  lookupsTried: number;
+  lookupsFailed: number;
+};
+
 export type GraphData = {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  meta?: GraphMeta;
 };
 
 export type HeatmapMode = 'type' | 'year' | 'recency' | 'citation' | 'relevance';

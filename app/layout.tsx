@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Playfair_Display, DM_Sans } from 'next/font/google';
 import { AuthProvider } from '@/context/AuthContext';
+import { AuthModalProvider } from '@/components/auth/AuthModal';
 
 // Instrument Serif ships weight 400 only, but the UI applies font-black to it in
 // 18 places including the wordmark, so the browser was synthesising those by
@@ -58,7 +59,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       {/* JSON-LD lives on the landing page (app/page.tsx), not here — in the root
           layout it was injected into every route, including /admin. */}
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <AuthModalProvider>{children}</AuthModalProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { Search, Check } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { Cursor, Frame, StatusPanel } from '@/components/demos/kit';
 import { GraphStoryMobile } from './GraphStoryMobile';
 
 /**
@@ -26,50 +27,6 @@ function useRunWhenVisible<T extends HTMLElement>() {
     return () => io.disconnect();
   }, []);
   return ref;
-}
-
-/** The dark panel that reports progress, Mendit-style, in the site's black and blue. */
-function StatusPanel({ title, lines, inline = false }: { title: string; lines: string[]; /** Sit in the flow (above the content) instead of floating over it. */ inline?: boolean }) {
-  const at = ['ms-at-20', 'ms-at-35', 'ms-at-50'];
-  return (
-    <div className={`${inline ? 'relative mb-2 ml-auto' : 'absolute top-3 right-3'} z-20 w-[188px] bg-black text-white p-3 shadow-[4px_4px_0_#0066FF]`}>
-      <p className="flex items-center gap-2 text-[11px] font-sans font-bold">
-        <span className="ms-blink inline-block w-1.5 h-1.5 bg-accent" aria-hidden />
-        {title}
-      </p>
-      <ul className="mt-2 ml-[3px] pl-3 border-l border-white/20 space-y-1.5">
-        {lines.map((l, i) => (
-          <li key={l} className={`ms-anim ${at[i] ?? 'ms-at-50'} flex items-center gap-1.5 text-[10.5px] font-sans text-white/80`}>
-            <Check size={11} strokeWidth={3} className="text-accent shrink-0" />
-            {l}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** App-window chrome around each scene. */
-function Frame({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="relative bg-white border-2 border-black shadow-impact overflow-hidden">
-      <div className="h-8 px-3 flex items-center border-b-2 border-black">
-        <span className="font-serif text-[13px] text-black tracking-tight">
-          ThesisMaps<span className="text-accent">.</span>
-        </span>
-        <span className="ml-2 text-[9px] font-sans font-black uppercase tracking-[0.2em] text-black/40">/ {label}</span>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Cursor() {
-  return (
-    <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" className="ms-anim ms-cursor absolute z-10 -right-1 top-2 drop-shadow-[2px_2px_0_rgba(0,0,0,0.25)]">
-      <path d="M4 2 L4 19 L8.5 14.5 L11.5 21 L14.5 19.6 L11.6 13.3 L18 13.3 Z" fill="#000" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
-  );
 }
 
 const RESULTS = [

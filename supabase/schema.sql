@@ -11,7 +11,9 @@ create table if not exists users (
   plan text default 'free',
   admin_notes text,
   created_at timestamptz default now(),
-  last_active_at timestamptz
+  last_active_at timestamptz,
+  tour_seen_at timestamptz,
+  tour_outcome text check (tour_outcome in ('done', 'skipped'))
 );
 
 create table if not exists thesis_projects (

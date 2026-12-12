@@ -23,6 +23,26 @@ const sizeClasses: Record<Size, string> = {
   lg: 'px-8 py-4 text-base uppercase tracking-widest font-bold',
 };
 
+/** The button look as a class string, for links that must look like buttons (a <button> inside an <a> is invalid HTML). */
+export function buttonClassName({
+  variant = 'primary',
+  size = 'md',
+  pill = false,
+  className = '',
+}: { variant?: Variant; size?: Size; pill?: boolean; className?: string } = {}): string {
+  return [
+    // Every property that any variant animates is listed, on the one shared
+    // curve and the 400ms tier. `transition-colors duration-150` before this
+    // meant a button's colour swapped on a different curve and in a third of
+    // the time of everything else it sat next to.
+    'inline-flex items-center justify-center gap-2 font-sans font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-base ease-tm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
+    variantClasses[variant],
+    sizeClasses[size],
+    pill ? 'rounded-full' : 'rounded',
+    className,
+  ].join(' ');
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -36,17 +56,7 @@ export function Button({
   return (
     <button
       disabled={disabled ?? loading}
-      className={[
-        // Every property that any variant animates is listed, on the one shared
-        // curve and the 400ms tier. `transition-colors duration-150` before this
-        // meant a button's colour swapped on a different curve and in a third of
-        // the time of everything else it sat next to.
-        'inline-flex items-center justify-center gap-2 font-sans font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-base ease-tm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
-        variantClasses[variant],
-        sizeClasses[size],
-        pill ? 'rounded-full' : 'rounded',
-        className,
-      ].join(' ')}
+      className={buttonClassName({ variant, size, pill, className })}
       {...props}
     >
       {loading ? (

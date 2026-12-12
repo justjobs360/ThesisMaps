@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
-import Link from 'next/link';
 import {
   GitFork, AlignLeft, Lightbulb, Shield, Clock, Search, Users,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { buttonClassName } from '@/components/ui/Button';
+import { AuthLink } from '@/components/auth/AuthModal';
 import { WordCycler, TypingDots } from '@/components/ui/WordCycler';
 import { MarketingHeader } from '@/components/layout/MarketingHeader';
 import { ProductPreview } from '@/components/marketing/ProductPreview';
@@ -205,16 +205,22 @@ export default function LandingPage() {
             Built exclusively for MSc students, PhD candidates and researchers. Transform the painful process of literature reviews into an interactive, visual journey.
           </Entrance>
           <Entrance delay={STAGGER * 4} className="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <Link href="/signup" className="w-full sm:w-auto">
-              <Button size="lg" variant="primary" className={`w-full sm:w-auto px-10 h-14 text-base tracking-widest bg-black text-white hover:bg-accent border-none shadow-impact ${LIFT}`}>
-                Start for free
-              </Button>
-            </Link>
-            <Link href="/login" className="w-full sm:w-auto">
-              <Button size="lg" variant="secondary" className={`w-full sm:w-auto px-10 h-14 text-base tracking-widest bg-white text-black border-2 border-black hover:bg-black hover:text-white shadow-impact ${LIFT}`}>
-                Sign in
-              </Button>
-            </Link>
+            {/* Both open the sign-in dialog (components/auth/AuthModal.tsx); signed-in
+                visitors get one link back to their workspace instead. */}
+            <AuthLink
+              mode="signup"
+              signedInLabel="Open your workspace"
+              className={buttonClassName({ size: 'lg', className: `w-full sm:w-auto px-10 h-14 text-base tracking-widest bg-black text-white hover:bg-accent border-none shadow-impact ${LIFT}` })}
+            >
+              Start for free
+            </AuthLink>
+            <AuthLink
+              mode="signin"
+              signedInLabel={null}
+              className={buttonClassName({ size: 'lg', variant: 'secondary', className: `w-full sm:w-auto px-10 h-14 text-base tracking-widest bg-white text-black border-2 border-black hover:bg-black hover:text-white shadow-impact ${LIFT}` })}
+            >
+              Sign in
+            </AuthLink>
           </Entrance>
           </div>
 
@@ -392,9 +398,13 @@ export default function LandingPage() {
               Free to start. No credit card required. Built for the way researchers actually work.
             </Reveal>
             <Reveal delay={STAGGER * 2}>
-              <Link href="/signup">
-                <Button size="lg" variant="secondary" className="bg-white text-black border-none hover:bg-accent hover:text-white hover:-translate-y-0.5">Create your free account</Button>
-              </Link>
+              <AuthLink
+                mode="signup"
+                signedInLabel="Open your workspace"
+                className={buttonClassName({ size: 'lg', variant: 'secondary', className: 'bg-white text-black border-none hover:bg-accent hover:text-white hover:-translate-y-0.5' })}
+              >
+                Create your free account
+              </AuthLink>
             </Reveal>
           </div>
         </section>
