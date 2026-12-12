@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useProject } from '@/hooks/useProject';
 import { useSidebar } from '@/context/SidebarContext';
+import { apiClient } from '@/lib/apiClient';
 import { TOUR_STEPS } from './steps';
 
 /**
@@ -13,8 +14,10 @@ import { TOUR_STEPS } from './steps';
  * through the real app (components/tour/steps.ts). Replayable from the topbar's
  * "?" button, the user menu and Settings via `useTour().start()`.
  *
- * Whether a user has seen it is kept per user in localStorage — a convenience
- * flag, so a cleared browser just offers the tour again, which is harmless.
+ * Whether a user has seen it is stored on their account (GET/PUT /api/me/tour),
+ * so a new device doesn't offer it again, and cached per user in localStorage so
+ * returning visits don't wait on the network. If the account can't be reached the
+ * browser flag alone decides, and the worst case is one extra offer.
  */
 
 type TourContextValue = {
@@ -40,11 +43,26 @@ function readSeen(uid: string): boolean {
   }
 }
 
-function markSeen(uid: string, how: 'done' | 'skipped') {
+function cacheSeen(uid: string, how: string) {
   try {
     window.localStorage.setItem(seenKey(uid), how);
   } catch {
-    // Storage unavailable (private mode): the welcome card may show again. Fine.
+    // Storage unavailable (private mode): the account flag still covers it.
+  }
+}
+
+function markSeen(uid: string, how: 'done' | 'skipped') {
+  cacheSeen(uid, how);
+  void apiClient.put('/api/me/tour', { outcome: how }).catch(() => undefined);
+}
+
+/** True when the account says the tour was already seen (on any device). */
+async function accountSeen(): Promise<boolean> {
+  try {
+    const res = await apiClient.get<{ seen: boolean | null }>('/api/me/tour');
+    return res.seen === true;
+  } catch {
+    return false;
   }
 }
 
@@ -59,7 +77,16 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   // First visit: offer the tour once the workspace has loaded behind it.
   useEffect(() => {
     if (!user || projectLoading) return;
-    if (!readSeen(user.uid)) setWelcome(true);
+    if (readSeen(user.uid)) return;
+    let cancelled = false;
+    void accountSeen().then((seen) => {
+      if (cancelled) return;
+      if (seen) cacheSeen(user.uid, 'account');
+      else setWelcome(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [user, projectLoading]);
 
   const start = useCallback(() => {

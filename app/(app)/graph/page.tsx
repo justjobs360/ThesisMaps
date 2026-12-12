@@ -9,7 +9,7 @@ import { Network } from 'lucide-react';
 
 export default function GraphPage() {
   const { projectId } = useProject();
-  const { graphData, loading, error, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap } = useGraph(projectId);
+  const { graphData, loading, error, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap, refresh } = useGraph(projectId);
 
   const isEmpty = !loading && graphData.nodes.length === 0;
 
@@ -53,6 +53,7 @@ export default function GraphPage() {
               onToggleMinimap={() => setShowMinimap((v) => !v)}
               onHeatmapChange={setHeatmapMode}
               projectId={projectId}
+              onLibraryChange={() => void refresh()}
             />
           </ReactFlowProvider>
         )}

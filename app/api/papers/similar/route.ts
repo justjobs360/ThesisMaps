@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/admin-guard';
 import { ensureUser } from '@/lib/repository/users';
 import { getProject } from '@/lib/repository/projects';
+import { listSavedPapers } from '@/lib/repository/savedPapers';
 import { findSimilarPapers, backfillEmbeddings } from '@/lib/embeddings';
 import { hasOpenAI } from '@/lib/openai';
 import { handleRouteError } from '@/lib/route-helpers';
@@ -13,7 +14,7 @@ const bodySchema = z.object({
 });
 
 // POST /api/papers/similar — nearest neighbours of a paper by embedding cosine
-// similarity. Powers "Find similar papers" in the graph node detail panel.
+// similarity, within the project's own library.
 export async function POST(request: Request) {
   try {
     const decoded = await requireUser(request);
@@ -27,7 +28,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ aiAvailable: false, papers: [] });
     }
 
-    const papers = await findSimilarPapers(body.paperId, 8);
+    // `papers` is a catalogue shared by every user, so neighbours are limited to
+    // this project's own library: never surface what someone else has saved.
+    const library = await listSavedPapers(decoded.uid, body.projectId);
+    const own = new Set(library.map((s) => s.paper.id));
+    if (!own.has(body.paperId)) throw new Error('Forbidden: paper not in project');
+
+    const papers = (await findSimilarPapers(body.paperId, 60)).filter((p) => own.has(p.id)).slice(0, 8);
     return NextResponse.json({ aiAvailable: true, papers });
   } catch (err) {
     return handleRouteError(err, 'papers/similar/POST');

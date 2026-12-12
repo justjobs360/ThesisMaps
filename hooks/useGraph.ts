@@ -32,5 +32,16 @@ export function useGraph(projectId: string) {
     void fetchGraph();
   }, [fetchGraph]);
 
-  return { graphData, loading, error, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap, fetchGraph };
+  /** Re-reads the graph in the background, keeping the current one on screen (and on failure). */
+  const refresh = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      const data = await apiClient.get<GraphData>(`/api/graph?projectId=${projectId}`);
+      setGraphData({ nodes: data.nodes ?? [], edges: data.edges ?? [] });
+    } catch {
+      // Keep what's shown; the next full load will catch up.
+    }
+  }, [projectId]);
+
+  return { graphData, loading, error, heatmapMode, setHeatmapMode, showMinimap, setShowMinimap, fetchGraph, refresh };
 }

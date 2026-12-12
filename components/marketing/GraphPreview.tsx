@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AuthLink } from '@/components/auth/AuthModal';
 import { yearColor } from '@/components/graph/nodeColor';
 import { sqrtRadius } from '@/components/graph/nodeSize';
 import { byline, compactCount, shortLabel } from '@/components/graph/shared/labels';
@@ -930,12 +931,13 @@ function GraphPreview({
           </div>
           <div className="pt-1">
             {live ? (
-              <a
-                href="/signup"
+              <AuthLink
+                mode="signup"
+                signedInLabel="Open your workspace"
                 className="inline-flex items-center h-11 px-6 bg-black text-white text-[11px] font-sans font-black uppercase tracking-widest shadow-impact hover:bg-accent transition-colors"
               >
                 Start for free
-              </a>
+              </AuthLink>
             ) : null}
           </div>
         </div>
