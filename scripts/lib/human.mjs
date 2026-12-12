@@ -7,24 +7,29 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 export const pause = sleep;
 export const warn = (m) => console.warn(`    ! ${m}`);
 
-/** Run one choreography step; log and carry on if it fails. */
+/** Run one choreography step; log its duration and carry on if it fails. */
 export async function step(name, fn) {
+  const t0 = Date.now();
   try {
     return await fn();
   } catch (e) {
-    warn(`${name}: ${String(e.message || e).split('\n')[0]}`);
+    warn(`${name}: ${String(e.message || e).split(/\r?\n/)[0]}`);
     return null;
+  } finally {
+    console.log(`    - ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   }
 }
 
-/** Glide the pointer to (x, y) along an eased path. */
+/** Glide the pointer to (x, y) along an eased, wall-clock-timed path. */
 export async function glide(page, x, y, ms = 700) {
   const from = pos.get(page) ?? { x: 640, y: 360 };
-  const n = Math.max(12, Math.round(ms / 16));
-  for (let i = 1; i <= n; i++) {
-    const t = ease(i / n);
+  const t0 = Date.now();
+  for (;;) {
+    const p = Math.min(1, (Date.now() - t0) / ms);
+    const t = ease(p);
     await page.mouse.move(from.x + (x - from.x) * t, from.y + (y - from.y) * t);
-    await sleep(ms / n);
+    if (p >= 1) break;
+    await sleep(8);
   }
   pos.set(page, { x, y });
 }

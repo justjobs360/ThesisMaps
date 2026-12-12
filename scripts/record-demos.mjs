@@ -125,9 +125,11 @@ async function recordOne(browser, id, args) {
   const video = page.video();
   console.log(`Recording "${id}"...`);
   const t0 = Date.now();
+  let readyAt = null;
+  const mark = () => { readyAt ??= (Date.now() - t0) / 1000; };
   await page.mouse.move(640, 360);
   try {
-    await SCENES[id](page, { base: args.base, fixture: args.fixture });
+    await SCENES[id](page, { base: args.base, fixture: args.fixture, mark });
   } catch (e) {
     warn(`scene "${id}" aborted: ${e.message}`);
   }
@@ -135,7 +137,8 @@ async function recordOne(browser, id, args) {
   await pause(600);
   await ctx.close(); // flushes the video
   console.log(`  captured ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  return await video.path();
+  // Trim to just before the page was ready (never less than 0.4 s: the blank first frames).
+  return { raw: await video.path(), trim: Math.max(0.4, (readyAt ?? 0) - 0.4) };
 }
 
 async function main() {
@@ -151,8 +154,8 @@ async function main() {
   try {
     if (!args.fixture) await ensureAuth(browser, args.base);
     for (const id of args.only) {
-      const raw = await recordOne(browser, id, args);
-      const files = encode(raw, args.out, id, { fps: args.fps });
+      const { raw, trim } = await recordOne(browser, id, args);
+      const files = encode(raw, args.out, id, { fps: args.fps, trim });
       for (const [kind, f] of Object.entries(files)) {
         rows.push({ file: f, kind, bytes: sizeOf(f), secs: kind === 'jpg' ? null : durationOf(f) });
       }

@@ -38,7 +38,7 @@ function toPaper(id: string, title: string, authors: string[], year: number, cit
 }
 
 /** The 12 homepage papers, plus `extra` synthetic ones (and `noYear` of them with no year). */
-function buildFixture(extra: number, noYear: number): GraphData {
+export function buildFixture(extra: number, noYear: number): GraphData {
   const nodes: GraphNode[] = NODES.map((n) => ({
     id: n.id,
     type: n.seed ? 'seed' : 'cited',

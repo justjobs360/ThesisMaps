@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { yearColor } from './nodeColor';
 import { lineColorFor } from './shared/lineColors';
@@ -27,32 +27,20 @@ export function GraphLegend({
   heatmapMode,
   yearRange,
   reserveRight,
-  onHeight,
 }: {
   sizeMode: NodeSizeMode;
   heatmapMode: HeatmapMode;
   yearRange: { min: number; max: number };
   /** Space to keep clear on the right (controls column, plus the panel when open); the row wraps instead of running under it. */
   reserveRight: number;
-  /** Reports the legend's height (it grows when it wraps), so the camera can leave room. */
-  onHeight?: (h: number) => void;
 }) {
   const [open, setOpen] = useState(true);
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !onHeight) return;
-    const ro = new ResizeObserver(() => onHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [onHeight]);
   const ramp = [0, 0.25, 0.5, 0.75, 1].map((t) => yearColor(yearRange.min + t * (yearRange.max - yearRange.min), yearRange));
   const lineRamp = [yearRange.min, yearRange.max].map((y) => lineColorFor(y, yearRange));
 
   return (
     // One compact row (the homepage's hint position), so papers never sit under it.
     <div
-      ref={ref}
       data-tour="graph-legend"
       className="absolute top-3 left-4 z-10 hidden sm:flex items-center gap-x-5 gap-y-1 flex-wrap bg-white border-2 border-black px-3 py-1.5"
       style={{ maxWidth: `calc(100% - ${16 + reserveRight}px)` }}

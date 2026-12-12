@@ -17,11 +17,12 @@ async function graphNodes(page) {
   });
 }
 
-async function graph(page, { base, fixture }) {
+async function graph(page, { base, fixture, mark }) {
   await open(page, base + (fixture ? '/graph-fixture' : '/graph'));
   const ready = await centerOf(page.locator('[data-tour="graph-node"]'), 90000);
   if (!ready) return warn('graph never rendered any papers (is the library populated?)');
-  await pause(2500); // let the force layout settle
+  mark(); // everything before this is page load; the encoder trims it
+  await pause(1200); // let the force layout settle
 
   let nodes = await graphNodes(page);
   if (!nodes.length) {
@@ -33,11 +34,11 @@ async function graph(page, { base, fixture }) {
 
   await step('hover biggest paper', async () => {
     await glide(page, top.x, top.y, 1100);
-    await pause(2600); // hover card + story strip appear
+    await pause(2000); // hover card + story strip appear
   });
   await step('hover a second paper', async () => {
-    await glide(page, other.x, other.y, 1000);
-    await pause(1500);
+    await glide(page, other.x, other.y, 900);
+    await pause(1000);
   });
   await step('pin the biggest paper', async () => {
     await glide(page, top.x, top.y, 900);
@@ -45,38 +46,40 @@ async function graph(page, { base, fixture }) {
     await page.mouse.down();
     await pause(80);
     await page.mouse.up();
-    await pause(1600); // side panel slides in
+    await pause(1300); // side panel slides in
   });
   await step('relation chips', async () => {
     const chips = page.locator('[data-tour="graph-relations"] button');
-    const n = Math.min(await chips.count(), 3);
+    const n = Math.min(await chips.count(), 2);
     for (let i = 0; i < n; i++) {
-      await hoverOver(page, chips.nth(i), { hold: 700, ms: 600, timeout: 3000 });
+      await hoverOver(page, chips.nth(i), { hold: 450, ms: 500, timeout: 3000 });
     }
-    if (n > 1) await clickOn(page, chips.nth(1), { hold: 1600, timeout: 3000 });
-    if (n > 0) await clickOn(page, chips.nth(0), { hold: 900, timeout: 3000 }); // back to "all"
+    if (n > 1) await clickOn(page, chips.nth(1), { hold: 1200, timeout: 3000 });
+    if (n > 0) await clickOn(page, chips.nth(0), { hold: 600, timeout: 3000 }); // back to "all"
   });
   await step('story strip', async () => {
     const story = page.locator('[data-tour="graph-story"]');
     const c = await centerOf(story, 4000);
     if (!c) return;
     // Drift along the strip so name highlights show up.
-    await glide(page, c.box.x + c.box.width * 0.25, c.y, 800);
+    await glide(page, c.box.x + c.box.width * 0.25, c.y, 700);
+    await pause(700);
+    await glide(page, c.box.x + c.box.width * 0.55, c.y, 700);
     await pause(900);
-    await glide(page, c.box.x + c.box.width * 0.55, c.y, 800);
-    await pause(1200);
   });
   await step('timeline then cluster', async () => {
     await page.keyboard.press('Escape').catch(() => {});
-    await clickOn(page, page.getByRole('button', { name: 'Timeline view' }), { hold: 3200, timeout: 4000 });
-    await clickOn(page, page.getByRole('button', { name: 'Cluster view' }), { hold: 2200, timeout: 4000 });
+    await clickOn(page, page.getByRole('button', { name: 'Timeline view' }), { hold: 2400, timeout: 4000 });
+    await clickOn(page, page.getByRole('button', { name: 'Cluster view' }), { hold: 1500, timeout: 4000 });
   });
 }
 
-async function search(page, { base }) {
+async function search(page, { base, mark }) {
   await open(page, base + '/search');
   const box = page.locator('#paper-search');
-  if (!(await clickOn(page, box, { hold: 500, timeout: 90000 }))) return warn('search box not found');
+  await centerOf(box, 90000);
+  mark();
+  if (!(await clickOn(page, box, { hold: 500, timeout: 5000 }))) return warn('search box not found');
   await pause(500);
   await step('type query', () => typeSlowly(page, 'attention mechanisms in transformers'));
   await pause(600);
@@ -92,9 +95,10 @@ async function search(page, { base }) {
   await pause(1500);
 }
 
-async function outline(page, { base }) {
+async function outline(page, { base, mark }) {
   await open(page, base + '/outline');
   if (!(await centerOf(page.getByRole('heading', { name: /outline/i }), 90000))) return warn('outline page did not load');
+  mark();
   await pause(2000);
   await step('hover chapters', async () => {
     const heads = page.locator('main h3, main h2');
@@ -110,8 +114,10 @@ async function outline(page, { base }) {
   await pause(1500);
 }
 
-async function gaps(page, { base }) {
+async function gaps(page, { base, mark }) {
   await open(page, base + '/gaps');
+  await centerOf(page.getByRole('heading', { name: /research gaps/i }), 90000);
+  mark();
   const run = page.getByRole('button', { name: /analy[sz]e my library|initialise library scan/i });
   await pause(2500); // the page may auto-run an analysis on load
   await step('analyse', () => clickOn(page, run, { hold: 800, timeout: 20000 }));
@@ -126,9 +132,11 @@ async function gaps(page, { base }) {
   await pause(1800);
 }
 
-async function defence(page, { base }) {
+async function defence(page, { base, mark }) {
   await open(page, base + '/defence');
-  if (!(await centerOf(page.locator('#questions-heading'), 90000))) warn('defence questions not shown (generated from your library)');
+  await centerOf(page.getByRole('heading', { name: /defence readiness/i }), 90000);
+  mark();
+  if (!(await centerOf(page.locator('#questions-heading'), 8000))) warn('defence questions not shown (generated from your library)');
   await pause(2200);
   await step('read questions', () => scrollBy(page, 300, { ms: 1600 }));
   await pause(1500);
@@ -141,9 +149,10 @@ async function defence(page, { base }) {
   await pause(1500);
 }
 
-async function collaborate(page, { base }) {
+async function collaborate(page, { base, mark }) {
   await open(page, base + '/collaborate');
   if (!(await centerOf(page.locator('#members-heading'), 90000))) return warn('collaborate page did not load');
+  mark();
   await pause(2000);
   await step('members and activity', async () => {
     await hoverOver(page, page.locator('#members-heading'), { hold: 1200 });

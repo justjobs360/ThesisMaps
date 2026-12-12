@@ -102,6 +102,8 @@ function makeEdge(kind: EdgeType) {
               stroke,
               strokeWidth: width,
               opacity,
+              // Lines are never targets: they would steal the pointer from the paper they end on.
+              pointerEvents: 'none',
               transition: `opacity 400ms ${EASE}, stroke-width 400ms ${EASE}`,
               ...(flowing ? { '--tm-flow-len': DASH.citationFlowLen, '--tm-dur': DASH.citationFlowDur } : {}),
             } as React.CSSProperties

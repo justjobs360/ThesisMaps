@@ -35,6 +35,8 @@ const nodeTypes = { paper: PaperNode };
 const PANEL_W = 340;
 /** Grace period so the cursor can cross from a node into its card. */
 const HOVER_CLOSE_MS = 160;
+/** How long the pointer rests on a paper before its card opens. */
+const HOVER_OPEN_MS = 110;
 /** Longer when the pointer leaves downward: it is probably heading for the axis and story strips. */
 const HOVER_CLOSE_DOWN_MS = 600;
 /** The homepage graph's margin round the papers, and the zoom it never exceeds. */
@@ -84,7 +86,6 @@ export function KnowledgeGraph({
   /** Relation types the pinned selection is filtered to. */
   const [kinds, setKinds] = useState<ReadonlySet<RelationKind>>(ALL_KINDS);
   const [storyCollapsed, setStoryCollapsed] = useState(false);
-  const [legendH, setLegendH] = useState(36);
 
   // The canvas frame (not the whole component: the axis and story strips sit below it).
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -239,7 +240,9 @@ export function KnowledgeGraph({
         source: e.source,
         target: e.target,
         type: e.type,
-        zIndex: visual === 'on' || visual === 'peek' ? 10 : 0,
+        // Always beneath the papers: a raised edge layer paints over the circles and,
+        // worse, intercepts the pointer where a lit line ends, dropping the hover.
+        zIndex: 0,
         data: { visual, weight: e.weight, scale: k, fromColor: colour(cited, citing), toColor: colour(citing, cited) },
       };
     });
@@ -268,6 +271,8 @@ export function KnowledgeGraph({
       });
       // The pinned panel covers the right of the pane, so papers fit into what is left.
       const availW = bounds.w - insetR - (panelOpen ? PANEL_W : 0);
+      // Read at fit time: the legend wraps onto a second row when the panel opens.
+      const legendH = containerRef.current?.querySelector<HTMLElement>('[data-tour=graph-legend]')?.offsetHeight ?? 0;
       const fitT = legendH > 0 && bounds.w >= 640 ? legendH + 22 : 0;
       const availH = bounds.h - fitT;
       const zoom = Math.max(0.05, Math.min(1, (availW * (1 - 2 * FIT_PAD)) / (x1 - x0), (availH * (1 - 2 * FIT_PAD)) / (y1 - y0)));
@@ -276,7 +281,7 @@ export function KnowledgeGraph({
         { duration }
       );
     },
-    [positions, radii, bounds.w, bounds.h, insetR, panelOpen, legendH, setViewport]
+    [positions, radii, bounds.w, bounds.h, insetR, panelOpen, setViewport]
   );
   const fitRef = useRef(fit);
   fitRef.current = fit;
@@ -317,7 +322,7 @@ export function KnowledgeGraph({
       if (!covered) return;
     }
     // A beat later, so the legend has re-wrapped and reported its height.
-    setTimeout(() => fitRef.current(300), 50);
+    setTimeout(() => fitRef.current(300), 150);
   }, [panelOpen, positions, radii, bounds.w, getViewport]);
 
   // --- hover with a grace period ---
@@ -325,29 +330,48 @@ export function KnowledgeGraph({
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = null;
   }, []);
+  // Hover intent: a card opens only once the pointer has rested on a paper for a
+  // moment, so sweeping across the map doesn't flash a card on every paper passed
+  // (each card also covers its neighbours). Moving paper to paper while a card is
+  // already open switches at once.
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoveredRef = useRef<string | null>(null);
+  hoveredRef.current = hoveredId;
+  const cancelOpen = useCallback(() => {
+    if (openTimer.current) clearTimeout(openTimer.current);
+    openTimer.current = null;
+  }, []);
+  useEffect(() => cancelOpen, [cancelOpen]);
   const scheduleClose = useCallback(
     (ms = HOVER_CLOSE_MS) => {
       cancelClose();
+      cancelOpen();
       closeTimer.current = setTimeout(() => {
         setHoveredId(null);
         setPeek(null);
       }, ms);
     },
-    [cancelClose]
+    [cancelClose, cancelOpen]
   );
   const closeNow = useCallback(() => {
     cancelClose();
+    cancelOpen();
     setHoveredId(null);
     setPeek(null);
-  }, [cancelClose]);
+  }, [cancelClose, cancelOpen]);
   useEffect(() => cancelClose, [cancelClose]);
 
   const onNodeMouseEnter: NodeMouseHandler = useCallback(
     (_, node) => {
       cancelClose();
-      setHoveredId(node.id);
+      cancelOpen();
+      if (hoveredRef.current) {
+        setHoveredId(node.id);
+        return;
+      }
+      openTimer.current = setTimeout(() => setHoveredId(node.id), HOVER_OPEN_MS);
     },
-    [cancelClose]
+    [cancelClose, cancelOpen]
   );
 
   const onNodeMouseLeave: NodeMouseHandler = useCallback(
@@ -556,9 +580,10 @@ export function KnowledgeGraph({
             onNodeMouseEnter={onNodeMouseEnter}
             onNodeMouseLeave={onNodeMouseLeave}
             onNodeDragStart={closeNow}
-            onMoveStart={(e) => {
-              closeNow();
-              // Programmatic moves (fits) carry no event; a real pan or zoom does.
+            onMoveStart={closeNow}
+            // Only an actual pan or zoom counts (a plain click on the pane also
+            // starts a "move"); programmatic fits carry no event.
+            onMove={(e) => {
               if (e) userMoved.current = true;
             }}
             onPaneClick={clearSelection}
@@ -644,7 +669,6 @@ export function KnowledgeGraph({
           heatmapMode={heatmapMode}
           yearRange={yearRange}
           reserveRight={CONTROLS_CLEAR + (selectedPaper ? PANEL_W : 0)}
-          onHeight={setLegendH}
         />
 
         {/* Node detail panel */}
